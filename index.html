@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Student Feedback Management System</title>
+<style>
+body{font-family:Arial,sans-serif;background:#f2f2f2;margin:0;padding:0;}
+header{background:#FFD700;border:9px solid #000;color:#000;font-weight:bold;padding:25px 0;text-align:center;font-size:32px;}
+.container{max-width:900px;margin:30px auto;background:#fff;padding:25px;border-radius:8px;box-shadow:0 0 10px rgba(0,0,0,0.1);}
+h2{background:#000;color:#FFD700;font-weight:bold;font-style:italic;font-size:26px;text-align:center;padding:10px;border-radius:4px;margin-bottom:20px;}
+label{display:block;margin-top:15px;font-weight:bold;}
+input[type="text"],input[type="email"],textarea{width:100%;padding:10px;margin-top:6px;border:1px solid #ccc;border-radius:4px;}
+textarea{resize:vertical;}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;}
+.box{border:2px solid #ccc;padding:15px;border-radius:6px;}
+.stars{display:flex;gap:8px;margin-top:8px;font-size:30px;cursor:pointer;}
+.star{color:#fff;-webkit-text-stroke:2px #000;transition:transform .2s;}
+.star:hover{transform:scale(1.2);}
+.star.selected{color:#FFD700;text-shadow:2px 2px 6px #b8860b,0 0 8px #ffec8b;-webkit-text-stroke:0;}
+.rating-text{margin-top:10px;font-weight:bold;font-style:italic;color:#000;font-size:18px;text-decoration:underline;text-decoration-thickness:3px;}
+.btn{margin-top:22px;padding:14px 26px;border:none;border-radius:4px;cursor:pointer;font-size:18px;}
+.submit-btn{background:#000;color:#FFD700;}
+.submit-btn:hover{background:#222;}
+.admin-btn{background:#000;color:#FFD700;font-size:19px;margin-left:12px;}
+.admin-btn:hover{background:#333;}
+footer{text-align:center;margin-top:40px;padding:15px;background:#333;color:white;}
+</style>
+</head>
+<body>
+
+<header>
+  Student Feedback Management System
+</header>
+
+<div class="container" id="formContainer">
+  <h2>Students Feedback Details</h2>
+  <form id="feedbackForm">
+    <label for="name">Student Name</label>
+    <input type="text" id="name" required>
+
+    <label for="email">Student Email Address</label>
+    <input type="email" id="email" required>
+
+    <label for="usn">Student USN</label>
+    <input type="text" id="usn" placeholder="Example: 3NA23CSXYZ (10 characters)" required>
+
+    <label for="course">Course Name</label>
+    <input type="text" id="course" required>
+
+    <div class="grid">
+      <!-- Six subject + faculty boxes -->
+      ${[...Array(6)].map((_,i)=>`
+      <div class="box">
+        <label>Subject ${i+1} Name</label>
+        <input type="text" id="subject${i+1}">
+        <label>Faculty ${i+1} Name</label>
+        <input type="text" id="faculty${i+1}">
+        <div class="stars" data-rating="${i+1}">
+          ${[...Array(5)].map((_,j)=>`<span class="star" data-value="${j+1}">&#9733;</span>`).join('')}
+        </div>
+        <div class="rating-text" id="ratingText${i+1}"></div>
+        <label>Additional Comments</label>
+        <textarea id="comments${i+1}" rows="3"></textarea>
+      </div>`).join('')}
+    </div>
+
+    <button type="submit" class="btn submit-btn">Submit Feedback</button>
+    <button type="button" class="btn admin-btn" id="adminBtn">Admin Panel</button>
+  </form>
+</div>
+
+<footer>
+  &copy; 2025 Student Feedback Management System | CSE Mini Project
+</footer>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";                         
+import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-analytics.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCWAu5JS9tMSCVJI0bjHRoXUkxBRcTy6oI",
+  authDomain: "sfm-feedback-system.firebaseapp.com",
+  projectId: "sfm-feedback-system",
+  storageBucket: "sfm-feedback-system.firebasestorage.app",
+  messagingSenderId: "803809181569",
+  appId: "1:803809181569:web:5514c62285e2bb5af6b280",
+  measurementId: "G-D0FG04711S"
+};
+
+const app = initializeApp(firebaseConfig);
+getAnalytics(app);
+const db = getFirestore(app);
+
+document.addEventListener('DOMContentLoaded', () => {
+
+const ratingLabels = { '1':'Poor','2':'Average','3':'Good','4':'Very Good','5':'Excellent' };
+
+// Initialize star ratings
+document.querySelectorAll('.stars').forEach((starsDiv, idx) => {
+  const stars = Array.from(starsDiv.querySelectorAll('.star'));
+  const ratingText = document.getElementById('ratingText'+(idx+1));
+  let selectedRating = 0;
+  stars.forEach(star=>{
+    star.addEventListener('click', ()=>{
+      const value = parseInt(star.dataset.value);
+      if(selectedRating===value){ selectedRating=0; stars.forEach(s=>s.classList.remove('selected')); ratingText.textContent=''; }
+      else{ selectedRating=value; stars.forEach(s=>s.classList.remove('selected')); for(let i=0;i<value;i++) stars[i].classList.add('selected'); ratingText.textContent=ratingLabels[value]; }
+      starsDiv.dataset.selected=selectedRating;
+    });
+  });
+  starsDiv.dataset.selected='0';
+});
+
+// Submit Feedback
+document.getElementById('feedbackForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const name=document.getElementById('name').value.trim();
+  const email=document.getElementById('email').value.trim();
+  const usn=document.getElementById('usn').value.trim();
+  const course=document.getElementById('course').value.trim();
+  if(usn.length!==10){ alert('USN must have 10 characters'); return; }
+
+  let subjects=[], atLeastOne=false;
+  for(let i=1;i<=6;i++){
+    const sub=document.getElementById('subject'+i).value.trim();
+    const fac=document.getElementById('faculty'+i).value.trim();
+    const com=document.getElementById('comments'+i).value.trim();
+    const starsDiv=document.querySelector('.stars[data-rating="'+i+'"]');
+    const ratingNum=parseInt(starsDiv.dataset.selected)||0;
+    if(sub||fac||com||ratingNum>0) atLeastOne=true;
+    subjects.push({subject:sub,faculty:fac,rating:ratingNum>0?ratingLabels[ratingNum]:'',comments:com});
+  }
+  if(!atLeastOne){ alert('Please fill at least one subject feedback'); return; }
+
+  try{
+    await addDoc(collection(db,"feedbacks"),{name,email,usn,course,subjects,timestamp:new Date()});
+    alert("Thank you for your feedback!");
+    document.getElementById('feedbackForm').reset();
+    document.querySelectorAll('.star').forEach(s=>s.classList.remove('selected'));
+    document.querySelectorAll('.stars').forEach(sd=>sd.dataset.selected='0');
+    document.querySelectorAll('.rating-text').forEach(rt=>rt.textContent='');
+  }catch(e){ console.error(e); alert('Error submitting feedback'); }
+});
+
+// Admin Panel Button
+document.getElementById('adminBtn').addEventListener('click', ()=>{ window.location.href='./admin.html'; });
+
+}); // DOMContentLoaded
+</script>
+</body>
+</html>
